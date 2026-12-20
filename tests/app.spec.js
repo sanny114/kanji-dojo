@@ -26,7 +26,7 @@ async function registerKids(page, names) {
 // 指定した漢字を、お手本どおりにマウスで書く
 async function writeKanji(page, k) {
   const strokes = await page.evaluate(async k => {
-    const {K} = await import('/data/kanji.js');
+    const {K} = await import('/data/g5.js');
     const NS = 'http://www.w3.org/2000/svg', p = document.createElementNS(NS, 'path');
     const s = document.createElementNS(NS, 'svg'); s.append(p); document.body.append(s);
     const out = K[k].p.map(d => { p.setAttribute('d', d); const L = p.getTotalLength(); return Array.from({length: 21}, (_, i) => { const q = p.getPointAtLength(L * i / 20); return [q.x, q.y]; }); });
@@ -221,7 +221,7 @@ test('「習ってない」の字は、かきとり・ふくしゅう・クイ�
   // 3字だけ残して、ほかの字をぜんぶ「習ってない」にする。残さない字の1つ（暴）はふくしゅうの日が来ている
   const keep = ['圧', '移', '因'];
   await page.evaluate(async keep => {
-    const {K} = await import('/data/kanji.js');
+    const {K} = await import('/data/g5.js');
     const d = JSON.parse(localStorage.getItem('kanji-dojo-v1'));
     const s = d.state[d.kids[0].id];
     s.settings = {notyet: Object.fromEntries(Object.keys(K).filter(k => !keep.includes(k)).map(k => [k, 1]))};
@@ -240,7 +240,7 @@ test('「習ってない」の字は、かきとり・ふくしゅう・クイ�
     seen.push(await page.locator('.qbox .big').textContent());
     await page.locator('#nx').click();
   }
-  const {K} = await page.evaluate(async () => ({K: Object.fromEntries(Object.entries((await import('/data/kanji.js')).K).map(([k, v]) => [k, v.w[0]]))}));
+  const {K} = await page.evaluate(async () => ({K: Object.fromEntries(Object.entries((await import('/data/g5.js')).K).map(([k, v]) => [k, v.w[0]]))}));
   expect(seen.sort()).toEqual(keep.map(k => K[k]).sort());
 
   // 読み・熟語は残した3字ぶんの問題だけ

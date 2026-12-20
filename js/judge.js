@@ -1,6 +1,6 @@
 // 書き順判定。KanjiVGの中心線と、指でなぞった線を1画ずつ比べる。
 // しきい値（thr・lenOk・dirOk・0.55）は回帰テストで調整済みなので変えないこと。
-import {K} from '../data/kanji.js';
+import {K} from './data.js'; // 選んだ学年のぶんだけ読みこまれている
 export const N=28;
 const meas=()=>document.getElementById('meas');
 export function plen(p){let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return l}

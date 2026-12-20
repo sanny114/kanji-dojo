@@ -18,7 +18,12 @@ header{background:var(--hd);border-bottom:3px dashed #d4a72c}
 header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}
 header h1{margin:0;flex:1;display:flex;align-items:center;gap:12px;line-height:1.1}
 header h1 b{background:var(--card);border:2px solid var(--pen);border-radius:6px;padding:4px 16px;font-size:26px;font-weight:600;white-space:nowrap}
-header h1 span{font-family:var(--hand);font-weight:400;font-size:17px;background:rgba(126,200,227,.85);padding:3px 12px;transform:rotate(-3deg)}
+header h1 .grade{font-family:var(--hand);font-weight:400;font-size:17px;color:var(--ink);background:rgba(126,200,227,.85);border:0;padding:3px 12px;transform:rotate(-3deg);white-space:nowrap}
+header h1 .grade::after{content:" ▾";font-size:13px}
+.grades{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.grades button{font-family:var(--hand);font-size:24px;padding:14px 8px;background:var(--card);border:2.5px solid #b8ab96;border-radius:10px}
+.grades button.on{background:var(--sun);border-color:var(--pen);box-shadow:3px 3px 0 var(--pen)}
+.tile.off{opacity:.45;filter:grayscale(1)}
 .who{display:flex;gap:8px;flex-wrap:wrap}
 .who button{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:2px solid #9c8f80;color:var(--sub);padding:4px 18px;min-height:44px;font-family:var(--hand);font-size:18px}
 .who button i{width:12px;height:12px;border-radius:50%;background:var(--kc);border:1.5px solid var(--pen)}

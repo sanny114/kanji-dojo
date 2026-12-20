@@ -1,4 +1,4 @@
-import {K,OKURI,DOUON,RADN} from '../data/kanji.js';
+import {K,GL,GR,QD,RADN,GRADES,QUIZ_GRADES,loadGrades,gradeLabel} from './data.js';
 import {expected,judge} from './judge.js';
 import {CH,NEEDTXT,charSVG,loadCharImages} from './characters.js';
 import {kids,kidInfo,curId,setCur,kid,save,addKid,renameKid,NAME_MAX} from './store.js';
@@ -7,7 +7,30 @@ import * as sync from './sync.js';
 const NS='http://www.w3.org/2000/svg';
 const $=s=>document.querySelector(s);
 const V=$('#view');
-const KL=Object.keys(K);
+/* ---------- 学年（子どもごとに選ぶ。はじめは5年生） ---------- */
+const grades=()=>{const g=(kid()&&kid().settings.grades||[]).filter(x=>GRADES.includes(x));return g.length?[...new Set(g)].sort((a,b)=>a-b):[5]};
+let KL=[],QL=[],COMBO=[]; // 選んでいる学年の字・そのうち4択クイズに出す字（4年・5年）・部首パズルに出せる字
+const quizGrades=()=>grades().filter(g=>QUIZ_GRADES.includes(g));
+const OKURI=()=>quizGrades().flatMap(g=>QD[g].OKURI);
+const DOUON=()=>quizGrades().flatMap(g=>QD[g].DOUON);
+async function useGrades(){
+  const gs=grades();await loadGrades(gs);
+  KL=gs.flatMap(g=>GL[g]);QL=KL.filter(k=>QUIZ_GRADES.includes(GR[k]));COMBO=QL.filter(k=>K[k].parts);
+}
+function renderGrade(){const b=$('#gradeBtn');b.hidden=!curId();if(curId())b.textContent=gradeLabel(grades())}
+$('#gradeBtn').addEventListener('click',()=>{if(curId())chooseGrades()});
+// 学年を選ぶ（いくつでも。最低1つ）
+function chooseGrades(){
+  const sel=new Set(grades());
+  const m=modal(`<h2>どの学年の漢字をやる？</h2><p>いくつでも えらべるよ</p><div class="grades">${GRADES.map(g=>`<button data-g="${g}" class="${sel.has(g)?'on':''}" aria-pressed="${sel.has(g)}">${g}年生</button>`).join('')}</div>
+  <p class="msg ng" id="gMsg"></p><button class="btn" id="gOk">これにする</button><button class="btn s" data-close>やめる</button>`);
+  m.querySelector('.grades').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=+b.dataset.g;
+    sel.has(g)?sel.delete(g):sel.add(g);b.classList.toggle('on',sel.has(g));b.setAttribute('aria-pressed',sel.has(g));m.querySelector('#gMsg').textContent=''});
+  m.querySelector('#gOk').addEventListener('click',()=>{
+    if(!sel.size){m.querySelector('#gMsg').textContent='1つはえらんでね';return}
+    const s=kid().settings;s.grades=[...sel].sort((a,b)=>a-b);s.gu=Date.now();save();m.remove();go('home');
+  });
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>fmt(new Date());
@@ -23,7 +46,8 @@ function tone(fs,d=.12,type='sine'){try{ac=ac||new (window.AudioContext||window.
 const sOk=()=>tone([660,880]),sNg=()=>tone([220,180],.15,'triangle'),sFan=()=>tone([523,659,784,1046],.16);
 
 /* ---------- characters ---------- */
-const statOf=k=>({days:Object.keys(k.days).length,correct:k.correct,passed:Object.keys(k.passed).length});
+// all: 選んでいる学年の字をぜんぶ書けたら1（きらりん）
+const statOf=k=>({days:Object.keys(k.days).length,correct:k.correct,passed:Object.keys(k.passed).length,all:KL.length&&KL.every(c=>k.passed[c])?1:0});
 const unlocked=(c,st)=>!c.need||st[c.need[0]]>=c.need[1];
 function checkUnlock(){
   const k=kid(),st=statOf(k);
@@ -64,6 +88,7 @@ function modal(html,onclose){
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200)}
 function renderWho(){
+  renderGrade();
   $('#who').innerHTML=kids().map(k=>`<button data-k="${k.id}" class="${curId()===k.id?'on':''}" style="--kc:${k.color}"><i></i>${esc(k.name)}</button>`).join('');
 }
 $('#who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setCur(b.dataset.k);renderWho();go('home')});
@@ -217,11 +242,17 @@ function afterKidsChanged(){
 }
 
 /* ---------- router ---------- */
-let leave=null;
-function go(v,arg){
+let leave=null,goSeq=0;
+async function go(v,arg){
   if(leave){leave();leave=null}
   if(!kids().length){setup();return}
   if(!curId()){chooseKid();return}
+  const seq=++goSeq;
+  renderGrade();
+  if(grades().some(g=>!GL[g]))V.innerHTML='<p>よみこみ中…</p>';
+  try{await useGrades()}
+  catch(e){if(seq!==goSeq)return;V.innerHTML='<div class="setup"><h2>漢字のデータを読みこめませんでした</h2><p>インターネットにつながっているか確かめてね。</p><button class="btn" id="retry">もう一度</button></div>';$('#retry').onclick=()=>go(v,arg);return}
+  if(seq!==goSeq)return; // 読みこみ中に別の画面へ移った
   window.scrollTo(0,0);
   ({home,list:kanjiList,detail,write,quiz,zukan})[v](arg);
 }
@@ -232,19 +263,21 @@ function home(){
   const last=CH.filter(c=>k.chars.includes(c.id)).pop()||CH[0];
   const tdone=!!k.days[today()];
   const name=esc(kidInfo(curId()).name);
+  const noQ=!QL.length,NOQ='4年か5年をえらぶとあそべるよ'; // 4択クイズは4年・5年だけ
   const T=[
    ['write','書','かきとり','指でなぞって5字書こう。1画ずつ判定するよ','#e2445f',true],
    ['review','復',`ふくしゅう（${due}字）`,due?'まちがえた字・そろそろの字をもう一度':'いまは ふくしゅうする字はないよ','#c46a00'],
-   ['bushu','部','部首パズル','パーツを組み合わせて漢字を作ろう','#5b3fd0'],
-   ['yomi','読','読み・熟語','熟語の読みと、あてはまる漢字','#2f55a8'],
-   ['okuri','送','送りがな','「確かめる」？「確める」？','#1d7a5c'],
-   ['douon','同','使い分け','同じ読みの言葉を正しく使おう','#b02f6e'],
-   ['list','字','漢字いちらん','193字の書き順と読みを見る','#4f4a44'],
+   ['bushu','部','部首パズル','パーツを組み合わせて漢字を作ろう','#5b3fd0',false,noQ],
+   ['yomi','読','読み・熟語','熟語の読みと、あてはまる漢字','#2f55a8',false,noQ],
+   ['okuri','送','送りがな','「確かめる」？「確める」？','#1d7a5c',false,noQ],
+   ['douon','同','使い分け','同じ読みの言葉を正しく使おう','#b02f6e',false,noQ],
+   ['list','字','漢字いちらん',`${KL.length}字の書き順と読みを見る`,'#4f4a44'],
    ['zukan','星','なかま・スタンプ',`なかま ${k.chars.length}/${CH.length}・スタンプ ${st.days}こ`,'#8a6a00']];
   V.innerHTML=`<section class="hero"><div class="mas">${charSVG(last)}<div class="bubble">${name}ちゃん、${tdone?'きょうもよくがんばってるね！':'きょうのスタンプをもらおう！'}<br><small style="color:var(--sub)">${last.name}</small></div></div>
-  <div class="stats"><div class="stat"><b>${st.passed}<small>/193</small></b><small>書けた字</small></div><div class="stat"><b>${st.correct}</b><small>正解した数</small></div><div class="stat"><b>${st.days}</b><small>スタンプ</small></div></div></section>
-  <section class="tiles">${T.map(t=>`<button class="tile${t[5]?' big':''}" data-go="${t[0]}" style="--tc:${t[4]}"><span class="ic kj">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</section>`;
+  <div class="stats"><div class="stat"><b>${KL.filter(c=>k.passed[c]).length}<small>/${KL.length}</small></b><small>書けた字</small></div><div class="stat"><b>${st.correct}</b><small>正解した数</small></div><div class="stat"><b>${st.days}</b><small>スタンプ</small></div></div></section>
+  <section class="tiles">${T.map(t=>`<button class="tile${t[5]?' big':''}${t[6]?' off':''}" data-go="${t[0]}" style="--tc:${t[4]}" ${t[6]?'aria-disabled="true"':''}><span class="ic kj">${t[1]}</span><b>${t[2]}</b><small>${t[6]?NOQ:t[3]}</small></button>`).join('')}</section>`;
   V.querySelector('.tiles').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
+    if(b.classList.contains('off')){toast(NOQ);return}
     if(g==='write'){const L=nextWriteSet();if(!L.length){toast('出せる字がないよ。漢字いちらんで「習ったよ」にもどしてね');return}go('write',{list:L})}
     else if(g==='review'){const d=dueList();if(!d.length){toast('ふくしゅうする字はないよ。かきとりをやってみよう');return}go('write',{list:d.slice(0,5),title:'ふくしゅう'})}
     else if(g==='list'||g==='zukan')go(g);
@@ -341,16 +374,15 @@ function writeDone(list,res,opt){
   $('#hm').onclick=()=>go('home');
 }
 
-/* ---------- quiz generators ---------- */
+/* ---------- quiz generators（4択クイズは選んでいる学年のうち4年・5年の字 QL から出す） ---------- */
 const partSVG=(k,ss,label)=>`<span class="part"><svg viewBox="0 0 109 109"><g stroke="#1d2238" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">${ss.map(i=>`<path d="${K[k].p[i]}"/>`).join('')}</g></svg>${label?esc(label):'&nbsp;'}</span>`;
 const kjBtn=k=>`<span class="kj" style="font-size:52px">${esc(k)}</span>`;
-const COMBO=KL.filter(k=>K[k].parts);
 const krPos=(w,r,k,kr)=>w.indexOf(k)===0?r.indexOf(kr):r.lastIndexOf(kr);
 function qYomi(k){
   const [w,r,kr]=K[k].w;const pos=krPos(w,r,k,kr);
   const own=[...K[k].on].filter(x=>x!==kr&&x.length<=kr.length+1);
-  const sim=KL.filter(x=>x!==k&&K[x].rad===K[k].rad).map(x=>K[x].w[2]);
-  const any=KL.filter(x=>x!==k).map(x=>K[x].w[2]).filter(x=>x.length===kr.length&&x[0]!==kr[0]);
+  const sim=QL.filter(x=>x!==k&&K[x].rad===K[k].rad).map(x=>K[x].w[2]);
+  const any=QL.filter(x=>x!==k).map(x=>K[x].w[2]).filter(x=>x.length===kr.length&&x[0]!==kr[0]);
   const pool=[...shuffle(own).slice(0,1),...shuffle(sim),...shuffle(any)].filter(x=>x!==kr&&Math.abs(x.length-kr.length)<=1&&!/[.-]/.test(x));
   const opts=new Set();for(const o of pool){const s=r.slice(0,pos)+o+r.slice(pos+kr.length);if(s!==r)opts.add(s);if(opts.size>=3)break}
   const ch=shuffle([r,...opts]);
@@ -358,24 +390,24 @@ function qYomi(k){
 }
 function qJuku(k){
   const [w,r,kr]=K[k].w;
-  const same=KL.filter(x=>x!==k&&(K[x].w[2]===kr||K[x].on.includes(kr)));
-  const rad=KL.filter(x=>x!==k&&K[x].rad&&K[x].rad===K[k].rad);
-  const ds=[...new Set([...shuffle(same.filter(open)),...shuffle(rad.filter(open)),...shuffle(openKL()),...shuffle(KL)])].filter(x=>x!==k&&!w.includes(x)).slice(0,3);
+  const same=QL.filter(x=>x!==k&&(K[x].w[2]===kr||K[x].on.includes(kr)));
+  const rad=QL.filter(x=>x!==k&&K[x].rad&&K[x].rad===K[k].rad);
+  const ds=[...new Set([...shuffle(same.filter(open)),...shuffle(rad.filter(open)),...shuffle(QL.filter(open)),...shuffle(QL)])].filter(x=>x!==k&&!w.includes(x)).slice(0,3);
   const ch=shuffle([k,...ds]);
   return {k,html:`<div class="ask">□に入る漢字は？</div><div class="big kj">${wordHTML(k)}</div><div class="ask">${esc(r)}</div>`,ch:ch.map(kjBtn),ans:ch.indexOf(k),exp:`${w}（${r}）`};
 }
+// item: [言葉, 読み, まちがいの選択肢に出さない書き方（辞書で許される書き方。例：断わる）]
 function qOkuri(item){
-  const [w,r]=item,k=w[0],kl=r.length-(w.length-1);
+  const [w,r,exc=[]]=item,k=w[0],kl=r.length-(w.length-1);
   const cand=[];for(let i=1;i<=r.length;i++)if(i!==kl)cand.push(i);
   cand.sort((a,b)=>Math.abs(a-kl)-Math.abs(b-kl));
-  let opts=cand.slice(0,3).map(i=>k+r.slice(i));
-  if(opts.length<3)opts.push(k+r);
+  const opts=[...cand.map(i=>k+r.slice(i)),k+r].filter(c=>!exc.includes(c)).slice(0,3);
   const ch=shuffle([w,...opts]);
   return {k,html:`<div class="ask">正しい送りがなはどれ？</div><div class="sent"><em>${esc(r)}</em></div>`,ch:ch.map(c=>`<span class="kj" style="font-size:40px">${esc(c)}</span>`),ans:ch.indexOf(w),exp:`「${w}」と書くよ`};
 }
 function qDouon(item){
   const [s,a,o,h]=item;const ch=shuffle([a,...o]);
-  return {k:[...a].find(c=>K[c])||null,html:`<div class="ask">（　）に合う漢字はどれ？</div><div class="sent kj">${esc(s).replace(/（(.+?)）/,'<em>（$1）</em>')}</div>`,ch:ch.map(c=>`<span class="kj" style="font-size:40px">${esc(c)}</span>`),ans:ch.indexOf(a),exp:h};
+  return {k:[...a].find(c=>QL.includes(c))||[...a].find(c=>K[c])||null,html:`<div class="ask">（　）に合う漢字はどれ？</div><div class="sent kj">${esc(s).replace(/（(.+?)）/,'<em>（$1）</em>')}</div>`,ch:ch.map(c=>`<span class="kj" style="font-size:40px">${esc(c)}</span>`),ans:ch.indexOf(a),exp:h};
 }
 function qBushu(k){
   const P=K[k].parts,lab=el=>RADN[el]?RADN[el]:(el&&!/^CDP/.test(el)?el:'');
@@ -398,11 +430,11 @@ function qBushu(k){
 const dkj=item=>[...item[1]].filter(c=>K[c]);
 function makeQs(type,n=10,used=[]){
   const fresh=k=>open(k)&&!used.includes(k);
-  const learnedFirst=n=>{const A=KL.filter(fresh),L=A.filter(k=>kid().srs[k]);return [...shuffle(L).slice(0,Math.ceil(n/2)),...shuffle(A)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n)};
+  const learnedFirst=n=>{const A=QL.filter(fresh),L=A.filter(k=>kid().srs[k]);return [...shuffle(L).slice(0,Math.ceil(n/2)),...shuffle(A)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n)};
   const tag=(q,key,ny)=>({...q,key,ny});
   if(type==='yomi')return learnedFirst(n).map((k,i)=>tag(i%2?qJuku(k):qYomi(k),k,[k]));
-  if(type==='okuri')return pick(OKURI.filter(o=>fresh(o[0][0])),n).map(o=>tag(qOkuri(o),o[0][0],[o[0][0]]));
-  if(type==='douon')return pick(DOUON.filter(d=>dkj(d).every(open)&&!used.includes(d[0])),n).map(d=>tag(qDouon(d),d[0],dkj(d)));
+  if(type==='okuri')return pick(OKURI().filter(o=>fresh(o[0][0])),n).map(o=>tag(qOkuri(o),o[0][0],[o[0][0]]));
+  if(type==='douon')return pick(DOUON().filter(d=>dkj(d).every(open)&&!used.includes(d[0])),n).map(d=>tag(qDouon(d),d[0],dkj(d)));
   if(type==='bushu')return shuffle(COMBO.filter(fresh)).slice(0,n).map(k=>tag(qBushu(k),k,[k]));
 }
 const QT={yomi:'読み・熟語',okuri:'送りがな',douon:'使い分け',bushu:'部首パズル'};
@@ -439,9 +471,10 @@ function quiz(opt){
 function kanjiList(){
   const k=kid();
   const ny=notyet();
-  V.innerHTML=`<h2>5年生の漢字 193字</h2><div class="legend"><span><i></i>まだ</span><span><i style="background:color-mix(in srgb,var(--sun) 45%,var(--card))"></i>れんしゅう中</span><span><i style="background:var(--ok);border-color:var(--ok)"></i>書けた</span><span><i class="nyi"></i>習ってない</span></div>
-  <div class="klist">${KL.map(c=>`<button class="kj ${ny[c]?'ny':k.passed[c]?'l2':k.srs[c]?'l1':''}" data-k="${c}">${c}</button>`).join('')}</div>`;
-  V.querySelector('.klist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go('detail',b.dataset.k)});
+  V.innerHTML=`<h2>${gradeLabel(grades())}の漢字 ${KL.length}字</h2><div class="legend"><span><i></i>まだ</span><span><i style="background:color-mix(in srgb,var(--sun) 45%,var(--card))"></i>れんしゅう中</span><span><i style="background:var(--ok);border-color:var(--ok)"></i>書けた</span><span><i class="nyi"></i>習ってない</span></div>
+  <div id="klists">${grades().map(g=>`<h3>${g}年生（${GL[g].length}字・書けた字 ${GL[g].filter(c=>k.passed[c]).length}）</h3>
+  <div class="klist">${GL[g].map(c=>`<button class="kj ${ny[c]?'ny':k.passed[c]?'l2':k.srs[c]?'l1':''}" data-k="${c}">${c}</button>`).join('')}</div>`).join('')}</div>`;
+  $('#klists').addEventListener('click',e=>{const b=e.target.closest('.klist button');if(b)go('detail',b.dataset.k)});
 }
 function detail(k){
   const D=K[k],s=kid().srs[k],ny=!!notyet()[k];
@@ -472,8 +505,9 @@ function zukan(){
   const cells=[...'日月火水木金土'].map(d=>`<div class="hd">${d}</div>`).join('')+Array(first).fill('<div class="hd"></div>').join('')+
     Array.from({length:dim},(_,i)=>{const ds=fmt(new Date(y,m,i+1));return `<div class="${k.days[ds]?'st':''} ${ds===today()?'td':''}"><span>${i+1}</span></div>`}).join('');
   V.innerHTML=`<h2>なかま ${k.chars.length} / ${CH.length}</h2>
-  <div class="chars">${CH.map(c=>{const has=k.chars.includes(c.id);const need=c.need;const v=need?Math.min(st[need[0]],need[1]):1;
-    return `<div class="chr">${charSVG(c,!has)}<b>${has?c.name:'？？？'}</b><small>${need?`${NEEDTXT[need[0]]} ${need[1]}${need[0]==='days'?'こ':need[0]==='passed'?'字':'問'}`:'さいしょのなかま'}</small>${need&&!has?`<div class="pb"><i style="width:${v/need[1]*100}%"></i></div><small>${v} / ${need[1]}</small>`:''}</div>`}).join('')}</div>
+  <div class="chars">${CH.map(c=>{const has=k.chars.includes(c.id);const need=c.need,all=need&&need[0]==='all';
+    const v=!need?1:all?KL.filter(x=>k.passed[x]).length:Math.min(st[need[0]],need[1]),max=!need?1:all?KL.length:need[1];
+    return `<div class="chr">${charSVG(c,!has)}<b>${has?c.name:'？？？'}</b><small>${!need?'さいしょのなかま':all?NEEDTXT.all:`${NEEDTXT[need[0]]} ${need[1]}${need[0]==='days'?'こ':need[0]==='passed'?'字':'問'}`}</small>${need&&!has?`<div class="pb"><i style="width:${v/max*100}%"></i></div><small>${v} / ${max}</small>`:''}</div>`}).join('')}</div>
   <h3>${m+1}月のスタンプ（ぜんぶで ${st.days}こ）</h3><div class="cal">${cells}</div>`;
 }
 

@@ -1,11 +1,11 @@
-# かんじ道場 5年生
+# かんじ道場
 
-小学5年生で習う漢字193字を、指で書いて練習するWebアプリです。iPadでの利用を想定しています。
+小学1〜6年生で習う漢字1026字を、指で書いて練習するWebアプリです。学年は子どもごとに選べます（いくつでも）。iPadでの利用を想定しています。
 
 https://sanny114.github.io/kanji-dojo/
 
 - かきとり（1画ずつ書き順と向きを判定）・なぞり練習・ふくしゅう
-- 部首パズル・読み・熟語・送りがな・同音の使い分けのクイズ
+- 部首パズル・読み・熟語・送りがな・同音の使い分けのクイズ（4年生・5年生）
 - スタンプカレンダーと、条件を満たすと仲間になるキャラクター
 - 子どもごとに記録を分けて保存。保護者がログインすると、複数の端末で記録を共有できます
 
@@ -27,7 +27,10 @@ https://sanny114.github.io/kanji-dojo/
 | `js/sync.js` | ログインと Supabase との同期 |
 | `js/config.js` | Supabase の接続先（公開してよい publishable key のみ） |
 | `js/characters.js` | キャラクター |
-| `data/kanji.js` | 漢字・書き順・読み・クイズのデータ |
+| `js/data.js` | 漢字データの読みこみ（選んだ学年のファイルだけ読む） |
+| `data/g1.js`〜`g6.js` | 学年ごとの漢字・書き順・読み・例の言葉・クイズのデータ |
+| `data/radn.js` | 部首・部品の名前 |
+| `tools/` | データの作り方（`build-kanji.mjs`）とチェック（`check-words.mjs`・`check-quiz.mjs`）。5年生の `data/g5.js` は作り直さずに手で直す |
 | `vendor/supabase.js` | supabase-js 2.120.0（固定版） |
 | `supabase/schema.sql` | Supabase のテーブル定義（適用済み・参照用） |
 | `tests/` | 自動テスト（Playwright） |
@@ -68,7 +71,7 @@ npm test                          # 自動テスト
 PROD_TEST=1 T1_EMAIL=... T1_PW=... T2_EMAIL=... T2_PW=... npx playwright test tests/prod.spec.js
 ```
 
-書き順判定（`js/judge.js`）のしきい値を変えたときは、`tests/judge.spec.js` で193字・全画の判定結果が基準と変わっていないかを確かめてください。
+書き順判定（`js/judge.js`）のしきい値を変えたときは、`tests/judge.spec.js` で5年生193字・全画の判定結果が基準と変わっていないかを確かめてください。
 
 ## Supabase の設定
 
@@ -81,6 +84,6 @@ PROD_TEST=1 T1_EMAIL=... T1_PW=... T2_EMAIL=... T2_PW=... npx playwright test te
 - プログラム：MIT License（`LICENSE`）
 - 書き順データ：[KanjiVG](https://kanjivg.tagaini.net/)（copyright Ulrich Apel）、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - 読みデータ（音読み・訓読み）：[KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) を [EDRDG のライセンス](https://www.edrdg.org/edrdg/licence.html)にしたがって使っています（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）
-- この2つをもとにした `data/kanji.js` は、全体を CC BY-SA 4.0 で配布します（KanjiVG の CC BY-SA 3.0 は、新しい版のライセンスで配布することを認めています）
+- この2つをもとにした `data/g1.js`〜`g6.js` は、それぞれ全体を CC BY-SA 4.0 で配布します（KanjiVG の CC BY-SA 3.0 は、新しい版のライセンスで配布することを認めています）
 - supabase-js：MIT License（`vendor/supabase-js-LICENSE.txt`）
 - フォント：Google Fonts の Klee One・Yomogi（SIL Open Font License）を Google から読み込んでいます

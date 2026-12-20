@@ -9,9 +9,10 @@ export const CH=[
  {id:'hoshi',name:'ほしぽん',c:'#ffe14d',ear:'none',acc:'star',need:['days',10],say:'10日分のスタンプだ'},
  {id:'kumo',name:'くもじい',c:'#dfe6f2',ear:'none',acc:'cloud',need:['correct',300],say:'ほっほ、300問とな'},
  {id:'ryu',name:'りゅうた',c:'#5bd1a5',ear:'horn',acc:'none',need:['passed',100],say:'100字マスター！'},
- {id:'kira',name:'きらりん',c:'#ff7ab6',ear:'bunny',acc:'crown',need:['passed',193],say:'193字ぜんぶ書けた！'}
+ {id:'kira',name:'きらりん',c:'#ff7ab6',ear:'bunny',acc:'crown',need:['all',1],say:'えらんだ学年の字、ぜんぶ書けたね！'}
 ];
-export const NEEDTXT={days:'スタンプ',correct:'正解',passed:'書けた字'};
+// all: 選んでいる学年の字をぜんぶ書けたら（学年を変えると数も変わる）
+export const NEEDTXT={days:'スタンプ',correct:'正解',passed:'書けた字',all:'えらんだ学年の字をぜんぶ書く'};
 // assets/characters/{id}.png を置くと、その画像に差し替わる（ない子は下のSVGで描く）。
 // まだ仲間になっていない子は、画像をCSSでシルエットにする（.chimg.lock）
 const charImg=id=>`assets/characters/${id}.png`;
