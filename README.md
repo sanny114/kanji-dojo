@@ -34,7 +34,7 @@ https://sanny114.github.io/kanji-dojo/
 
 ## キャラクター画像の差し替え
 
-`assets/characters/{id}.svg` を置くと、その画像に差し替わります。置いていないキャラクターは、これまでどおりプログラムで描いた絵を使います。まだ仲間になっていないキャラクターは、画像を自動でシルエットにして表示します。
+`assets/characters/{id}.png` を置くと、その画像に差し替わります。置いていないキャラクターは、これまでどおりプログラムで描いた絵を使います。まだ仲間になっていないキャラクターは、画像を自動でシルエットにして表示します。
 
 | id | 名前 |
 |---|---|
@@ -81,4 +81,4 @@ PROD_TEST=1 T1_EMAIL=... T1_PW=... T2_EMAIL=... T2_PW=... npx playwright test te
 - プログラム：MIT License（`LICENSE`）
 - 書き順データ：[KanjiVG](https://kanjivg.tagaini.net/)（copyright Ulrich Apel）、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。KanjiVG をもとにした `data/kanji.js` は、全体を CC BY-SA 3.0 で配布します
 - supabase-js：MIT License（`vendor/supabase-js-LICENSE.txt`）
-- フォント：Google Fonts の Zen Maru Gothic・Klee One（SIL Open Font License）を Google から読み込んでいます
+- フォント：Google Fonts の Klee One・Yomogi（SIL Open Font License）を Google から読み込んでいます

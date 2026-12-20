@@ -12,9 +12,9 @@ export const CH=[
  {id:'kira',name:'きらりん',c:'#ff7ab6',ear:'bunny',acc:'crown',need:['passed',193],say:'193字ぜんぶ書けた！'}
 ];
 export const NEEDTXT={days:'スタンプ',correct:'正解',passed:'書けた字'};
-// assets/characters/{id}.svg を置くと、その画像に差し替わる（ない子は下のSVGで描く）。
+// assets/characters/{id}.png を置くと、その画像に差し替わる（ない子は下のSVGで描く）。
 // まだ仲間になっていない子は、画像をCSSでシルエットにする（.chimg.lock）
-const charImg=id=>`assets/characters/${id}.svg`;
+const charImg=id=>`assets/characters/${id}.png`;
 const HAS=new Set();
 export function loadCharImages(timeout=2000){
   const probe=c=>new Promise(res=>{const i=new Image();i.onload=()=>{HAS.add(c.id);res()};i.onerror=()=>res();i.src=charImg(c.id)});

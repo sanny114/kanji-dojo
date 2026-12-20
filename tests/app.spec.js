@@ -155,12 +155,13 @@ test('名前に記号やタグを入れても画面がこわれない', async ({
 });
 
 test('キャラクター画像を置くと差し替わり、まだの子はシルエットになる', async ({page}) => {
-  // fude と neko の画像だけがある状態にする
+  // fude と neko の画像だけがある状態にする（ほかは画像がないことにする）
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="#ff9f1c"/></svg>';
-  await page.route(/\/assets\/characters\/(fude|neko)\.svg$/, r => r.fulfill({contentType: 'image/svg+xml', body: svg}));
+  await page.route(/\/assets\/characters\/\w+\.png$/, r => /\/(fude|neko)\.png$/.test(r.request().url())
+    ? r.fulfill({contentType: 'image/svg+xml', body: svg}) : r.fulfill({status: 404, body: ''}));
   await openLocal(page);
   await registerKids(page, ['テストA']);
-  await expect(page.locator('.hero .mas img.chimg')).toHaveAttribute('src', 'assets/characters/fude.svg');
+  await expect(page.locator('.hero .mas img.chimg')).toHaveAttribute('src', 'assets/characters/fude.png');
   await expect.poll(() => page.locator('.hero .mas img.chimg').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true); // 画像が読みこめている
   await page.locator('[data-go=zukan]').click();
   const chr = page.locator('.chr');

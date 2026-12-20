@@ -224,17 +224,17 @@ function home(){
   const tdone=!!k.days[today()];
   const name=esc(kidInfo(curId()).name);
   const T=[
-   ['write','✎','かきとり','指でなぞって5字書こう。1画ずつ判定するよ','var(--acc)',true],
-   ['review','↻',`ふくしゅう（${due}字）`,due?'まちがえた字・そろそろの字をもう一度':'いまは ふくしゅうする字はないよ','#ff9f1c'],
-   ['bushu','⊞','部首パズル','パーツを組み合わせて漢字を作ろう','#7a5cff'],
-   ['yomi','読','読み・熟語','熟語の読みと、あてはまる漢字','#3a5bff'],
-   ['okuri','送','送りがな','「確かめる」？「確める」？','#16a38a'],
-   ['douon','同','使い分け','同じ読みの言葉を正しく使おう','#e0468b'],
-   ['list','字','漢字いちらん','193字の書き順と読みを見る','#5d6380'],
-   ['zukan','★','なかま・スタンプ',`なかま ${k.chars.length}/${CH.length}・スタンプ ${st.days}こ`,'#c79c00']];
+   ['write','書','かきとり','指でなぞって5字書こう。1画ずつ判定するよ','#e2445f',true],
+   ['review','復',`ふくしゅう（${due}字）`,due?'まちがえた字・そろそろの字をもう一度':'いまは ふくしゅうする字はないよ','#c46a00'],
+   ['bushu','部','部首パズル','パーツを組み合わせて漢字を作ろう','#5b3fd0'],
+   ['yomi','読','読み・熟語','熟語の読みと、あてはまる漢字','#2f55a8'],
+   ['okuri','送','送りがな','「確かめる」？「確める」？','#1d7a5c'],
+   ['douon','同','使い分け','同じ読みの言葉を正しく使おう','#b02f6e'],
+   ['list','字','漢字いちらん','193字の書き順と読みを見る','#4f4a44'],
+   ['zukan','星','なかま・スタンプ',`なかま ${k.chars.length}/${CH.length}・スタンプ ${st.days}こ`,'#8a6a00']];
   V.innerHTML=`<section class="hero"><div class="mas">${charSVG(last)}<div class="bubble">${name}ちゃん、${tdone?'きょうもよくがんばってるね！':'きょうのスタンプをもらおう！'}<br><small style="color:var(--sub)">${last.name}</small></div></div>
   <div class="stats"><div class="stat"><b>${st.passed}<small>/193</small></b><small>書けた字</small></div><div class="stat"><b>${st.correct}</b><small>正解した数</small></div><div class="stat"><b>${st.days}</b><small>スタンプ</small></div></div></section>
-  <section class="tiles">${T.map(t=>`<button class="tile${t[5]?' big':''}" data-go="${t[0]}"><span class="ic kj" style="background:${t[4]}">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</section>`;
+  <section class="tiles">${T.map(t=>`<button class="tile${t[5]?' big':''}" data-go="${t[0]}" style="--tc:${t[4]}"><span class="ic kj">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</section>`;
   V.querySelector('.tiles').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
     if(g==='write')go('write',{list:nextWriteSet()});
     else if(g==='review'){const d=dueList();if(!d.length){toast('ふくしゅうする字はないよ。かきとりをやってみよう');return}go('write',{list:d.slice(0,5),title:'ふくしゅう'})}
