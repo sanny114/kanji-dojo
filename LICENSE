@@ -3,8 +3,12 @@ except for the files listed here, which have their own licenses:
 
 - data/kanji.js — contains stroke order data derived from KanjiVG,
   copyright Ulrich Apel, licensed under CC BY-SA 3.0
-  (https://creativecommons.org/licenses/by-sa/3.0/). data/kanji.js as a whole
-  is distributed under CC BY-SA 3.0.
+  (https://creativecommons.org/licenses/by-sa/3.0/), and kanji readings
+  from the KANJIDIC dictionary file, used in conformance with the licence
+  of the Electronic Dictionaries Research Group (EDRDG), CC BY-SA 4.0
+  (https://www.edrdg.org/edrdg/licence.html,
+  https://creativecommons.org/licenses/by-sa/4.0/). data/kanji.js as a whole
+  is distributed under CC BY-SA 4.0.
 - vendor/supabase.js — supabase-js, Copyright (c) 2020 Supabase,
   MIT License (see vendor/supabase-js-LICENSE.txt).
 

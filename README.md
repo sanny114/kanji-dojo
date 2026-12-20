@@ -79,6 +79,8 @@ PROD_TEST=1 T1_EMAIL=... T1_PW=... T2_EMAIL=... T2_PW=... npx playwright test te
 ## ライセンス
 
 - プログラム：MIT License（`LICENSE`）
-- 書き順データ：[KanjiVG](https://kanjivg.tagaini.net/)（copyright Ulrich Apel）、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。KanjiVG をもとにした `data/kanji.js` は、全体を CC BY-SA 3.0 で配布します
+- 書き順データ：[KanjiVG](https://kanjivg.tagaini.net/)（copyright Ulrich Apel）、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- 読みデータ（音読み・訓読み）：[KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) を [EDRDG のライセンス](https://www.edrdg.org/edrdg/licence.html)にしたがって使っています（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）
+- この2つをもとにした `data/kanji.js` は、全体を CC BY-SA 4.0 で配布します（KanjiVG の CC BY-SA 3.0 は、新しい版のライセンスで配布することを認めています）
 - supabase-js：MIT License（`vendor/supabase-js-LICENSE.txt`）
 - フォント：Google Fonts の Klee One・Yomogi（SIL Open Font License）を Google から読み込んでいます
