@@ -4,9 +4,10 @@ const KEY = 'kanji-dojo-v1';
 const COLORS = ['#ff5d73', '#3a9bff', '#16a38a', '#ff9f1c', '#7a5cff', '#e0468b'];
 export const NAME_MAX = 20;
 
-export const blankState = () => ({srs: {}, days: {}, correct: 0, passed: {}, chars: ['fude'], u: 0});
+// settings: {notyet: {字: 時刻}}（「習ってない」にした字）
+export const blankState = () => ({srs: {}, days: {}, correct: 0, passed: {}, chars: ['fude'], settings: {}, u: 0});
 
-// data.kids: [{id, name, color, sort, u}]  data.state: {kidId: {srs, days, correct, passed, chars, u}}
+// data.kids: [{id, name, color, sort, u}]  data.state: {kidId: {srs, days, correct, passed, chars, settings, u}}
 let data = {kids: [], state: {}};
 try {
   const j = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -104,6 +105,7 @@ export function clearAll() {
 
 // 同じ子の記録を2つ合わせる：書けた字・スタンプの日・なかまは合わせる、正解数は足す、
 // 漢字ごとの復習予定は次の予定日が遅いほう（同じ日なら段階が進んでいるほう）を残し、◯△の回数は足す
+// 設定はアカウント側（a）を残し、「習ってない」の字は合わせる
 export function mergeState(a, b) {
   const srs = {...a.srs};
   for (const [k, s] of Object.entries(b.srs)) {
@@ -123,6 +125,7 @@ export function mergeState(a, b) {
     correct: (a.correct || 0) + (b.correct || 0),
     passed: {...a.passed, ...b.passed},
     chars: [...new Set([...a.chars, ...b.chars])],
+    settings: {...b.settings, ...a.settings, notyet: {...(b.settings || {}).notyet, ...(a.settings || {}).notyet}},
     u: Date.now(),
   };
 }

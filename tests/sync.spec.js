@@ -221,3 +221,35 @@ test('ログアウトすると端末から記録が消え、もう一度ログ�
   await expect(stat(page, 'スタンプ')).toHaveText('1');
   expect(errors).toEqual([]);
 });
+
+test('「習ってない」にした字はアカウントに保存され、別の端末でも出ない', async ({browser}) => {
+  const fake = new FakeSupabase();
+  fake.addUser(EMAIL, PW);
+
+  // 端末A：ログインして、かきとりで「習ってない」を押す
+  const A = await device(browser, fake);
+  await A.page.goto('/index.html');
+  await A.page.locator('#goLogin').click();
+  await fillLogin(A.page);
+  await registerKids(A.page, ['長女']);
+  await A.page.locator('[data-go="write"]').click();
+  await A.page.locator('#notyet').click();
+  await expect(await syncLine(A.page)).toHaveText('すべて送信済み');
+  const ny = Object.keys(fake.rows('kid_state', EMAIL)[0].settings.notyet);
+  expect(ny).toHaveLength(1);
+  expect(fake.rows('activity_log', EMAIL)).toHaveLength(0); // 1問ごとの記録には書かない
+
+  // 端末B：いちらんで「習ってない」になっていて、「習ったよ」に戻すとアカウントからも消える
+  const B = await device(browser, fake);
+  await B.page.goto('/index.html');
+  await B.page.locator('#goLogin').click();
+  await fillLogin(B.page);
+  await expect(B.page.locator('#who button')).toHaveText(['長女']);
+  await B.page.locator('[data-go="list"]').click();
+  await expect(B.page.locator(`.klist button[data-k="${ny[0]}"]`)).toHaveClass(/ny/);
+  await B.page.locator(`.klist button[data-k="${ny[0]}"]`).click();
+  await B.page.locator('#learned').click();
+  await expect(await syncLine(B.page)).toHaveText('すべて送信済み');
+  expect(fake.rows('kid_state', EMAIL)[0].settings.notyet).toEqual({});
+  expect(A.errors.concat(B.errors)).toEqual([]);
+});

@@ -171,3 +171,80 @@ test('キャラクター画像を置くと差し替わり、まだの子はシ�
   const box = await chr.nth(2).locator('img').boundingBox();
   expect(Math.round(box.width)).toBe(Math.round(box.height));
 });
+
+// 「習ってない」にした字（端末に保存されている記録から読む）
+const notyetOf = page => page.evaluate(() => {
+  const d = JSON.parse(localStorage.getItem('kanji-dojo-v1'));
+  return Object.keys(d.state[d.kids[0].id].settings.notyet || {});
+});
+
+test('「習ってない」を押すと、その字はまちがい扱いにならず、「習ったよ」に戻すまで出ない', async ({page}) => {
+  await openLocal(page);
+  await registerKids(page, ['テストA']);
+
+  // かきとり：押した字は別の字に入れかわり、5字のまま。まちがい・スタンプにはならない
+  await page.locator('[data-go=write]').click();
+  await expect(page.locator('.prog')).toContainText('1 / 5');
+  await page.locator('#notyet').click();
+  await expect(page.locator('.prog')).toContainText('1 / 5');
+  const [w1] = await notyetOf(page);
+  expect(w1).toBeTruthy();
+  const st = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('kanji-dojo-v1')); return d.state[d.kids[0].id]; });
+  expect(st.srs).toEqual({});
+  expect(st.days).toEqual({});
+
+  // 4択クイズ：押すと別の問題に入れかわり、10問のまま
+  for (const type of ['yomi', 'bushu', 'okuri', 'douon']) {
+    await page.locator('#homeBtn').click();
+    await page.locator(`[data-go=${type}]`).click();
+    const before = (await notyetOf(page)).length;
+    await page.locator('#notyet').click();
+    await expect(page.locator('.qhead .prog')).toContainText('1 / 10');
+    expect((await notyetOf(page)).length).toBeGreaterThan(before);
+  }
+
+  // いちらん：「習ってない」の字は色が変わり、押して「習ったよ」で戻せる
+  await page.locator('#homeBtn').click();
+  await page.locator('[data-go=list]').click();
+  await expect(page.locator(`.klist button[data-k="${w1}"]`)).toHaveClass(/ny/);
+  await page.locator(`.klist button[data-k="${w1}"]`).click();
+  await page.locator('#learned').click();
+  await expect(page.locator('#learned')).toHaveCount(0);
+  expect(await notyetOf(page)).not.toContain(w1);
+  await page.locator('#bk').click();
+  await expect(page.locator(`.klist button[data-k="${w1}"]`)).not.toHaveClass(/ny/);
+});
+
+test('「習ってない」の字は、かきとり・ふくしゅう・クイズに出ない', async ({page}) => {
+  await openLocal(page);
+  await registerKids(page, ['テストA']);
+  // 3字だけ残して、ほかの字をぜんぶ「習ってない」にする。残さない字の1つ（暴）はふくしゅうの日が来ている
+  const keep = ['圧', '移', '因'];
+  await page.evaluate(async keep => {
+    const {K} = await import('/data/kanji.js');
+    const d = JSON.parse(localStorage.getItem('kanji-dojo-v1'));
+    const s = d.state[d.kids[0].id];
+    s.settings = {notyet: Object.fromEntries(Object.keys(K).filter(k => !keep.includes(k)).map(k => [k, 1]))};
+    s.srs = {'暴': {b: 0, ok: 0, ng: 1, due: '2000-01-01'}};
+    localStorage.setItem('kanji-dojo-v1', JSON.stringify(d));
+  }, keep);
+  await page.reload();
+  await expect(page.locator('[data-go=review]')).toContainText('ふくしゅう（0字）');
+
+  // かきとりは残した3字だけ
+  await page.locator('[data-go=write]').click();
+  await expect(page.locator('.prog')).toContainText('1 / 3');
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#skip').click(); // わからない → こたえ（言葉が出る）→ つぎへ
+    seen.push(await page.locator('.qbox .big').textContent());
+    await page.locator('#nx').click();
+  }
+  const {K} = await page.evaluate(async () => ({K: Object.fromEntries(Object.entries((await import('/data/kanji.js')).K).map(([k, v]) => [k, v.w[0]]))}));
+  expect(seen.sort()).toEqual(keep.map(k => K[k]).sort());
+
+  // 読み・熟語は残した3字ぶんの問題だけ
+  await page.locator('#hm').click();
+  await page.locator('[data-go=yomi]').click();
+  await expect(page.locator('.qhead .prog')).toContainText('1 / 3');
+});

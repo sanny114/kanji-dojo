@@ -64,13 +64,14 @@ const isNet = e => !navigator.onLine || /fetch|network|load failed|internet/i.te
 async function q(p) { const {data, error} = await p; if (error) throw error; return data; }
 const clearDirty = (box, id, stamp) => { if (box[id] === stamp) delete box[id]; };
 
-const fromRow = r => ({srs: r.srs || {}, passed: r.passed || {}, chars: r.chars || ['fude'], days: r.days || {}, correct: r.correct || 0, u: Number(r.client_ts) || 0});
-const toRow = (id, st) => ({kid_id: id, srs: st.srs, passed: st.passed, chars: st.chars, days: st.days, correct: st.correct, client_ts: st.u || 0, updated_at: new Date().toISOString()});
+const fromRow = r => ({srs: r.srs || {}, passed: r.passed || {}, chars: r.chars || ['fude'], days: r.days || {}, correct: r.correct || 0, settings: r.settings || {}, u: Number(r.client_ts) || 0});
+const STATE_COLS = 'kid_id,srs,passed,chars,days,correct,settings,client_ts';
+const toRow = (id, st) => ({kid_id: id, srs: st.srs, passed: st.passed, chars: st.chars, days: st.days, correct: st.correct, settings: st.settings || {}, client_ts: st.u || 0, updated_at: new Date().toISOString()});
 
 async function fetchAll() {
   const [kids, states] = await Promise.all([
     q(sb.from('kids').select('id,name,color,sort')),
-    q(sb.from('kid_state').select('kid_id,srs,passed,chars,days,correct,client_ts')),
+    q(sb.from('kid_state').select(STATE_COLS)),
   ]);
   return {kids, states};
 }
@@ -94,7 +95,7 @@ async function pushStates(checkServer) {
     const rows = await q(sb.from('kid_state').select('kid_id,client_ts').in('kid_id', ids));
     newer = new Set(rows.filter(r => Number(r.client_ts) > (S.stateOf(r.kid_id).u || 0)).map(r => r.kid_id));
     if (newer.size) {
-      const full = await q(sb.from('kid_state').select('kid_id,srs,passed,chars,days,correct,client_ts').in('kid_id', [...newer]));
+      const full = await q(sb.from('kid_state').select(STATE_COLS).in('kid_id', [...newer]));
       for (const r of full) S.putState(r.kid_id, fromRow(r));
       fire('remote');
     }

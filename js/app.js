@@ -45,7 +45,16 @@ function srs(k,good){
   if(good){s.b=Math.min(s.b+1,6);s.ok++;s.due=addDays(today(),IV[s.b])}else{s.b=0;s.ng++;s.due=today()}
   kid().srs[k]=s;save();
 }
-const dueList=()=>KL.filter(k=>{const s=kid().srs[k];return s&&s.due<=today()}).sort((a,b)=>kid().srs[a].due<kid().srs[b].due?-1:1);
+/* ---------- 習ってない字（「習ったよ」に戻すまで出さない） ---------- */
+const notyet=()=>kid().settings.notyet||{};
+const open=k=>!notyet()[k];
+const openKL=()=>KL.filter(open);
+function setNotyet(ks,on){
+  const s=kid().settings,n={...(s.notyet||{})};
+  for(const k of ks){if(on)n[k]=Date.now();else delete n[k]}
+  s.notyet=n;save();
+}
+const dueList=()=>KL.filter(k=>{const s=kid().srs[k];return open(k)&&s&&s.due<=today()}).sort((a,b)=>kid().srs[a].due<kid().srs[b].due?-1:1);
 
 /* ---------- ui helpers ---------- */
 function modal(html,onclose){
@@ -236,17 +245,19 @@ function home(){
   <div class="stats"><div class="stat"><b>${st.passed}<small>/193</small></b><small>書けた字</small></div><div class="stat"><b>${st.correct}</b><small>正解した数</small></div><div class="stat"><b>${st.days}</b><small>スタンプ</small></div></div></section>
   <section class="tiles">${T.map(t=>`<button class="tile${t[5]?' big':''}" data-go="${t[0]}" style="--tc:${t[4]}"><span class="ic kj">${t[1]}</span><b>${t[2]}</b><small>${t[3]}</small></button>`).join('')}</section>`;
   V.querySelector('.tiles').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
-    if(g==='write')go('write',{list:nextWriteSet()});
+    if(g==='write'){const L=nextWriteSet();if(!L.length){toast('出せる字がないよ。漢字いちらんで「習ったよ」にもどしてね');return}go('write',{list:L})}
     else if(g==='review'){const d=dueList();if(!d.length){toast('ふくしゅうする字はないよ。かきとりをやってみよう');return}go('write',{list:d.slice(0,5),title:'ふくしゅう'})}
     else if(g==='list'||g==='zukan')go(g);
     else go('quiz',{type:g});
   });
 }
-function nextWriteSet(){
-  const d=dueList().slice(0,2);
-  const fresh=KL.filter(k=>!kid().srs[k]&&!d.includes(k));
-  const rest=shuffle(KL.filter(k=>!d.includes(k)));
-  return [...d,...fresh.slice(0,5-d.length),...rest].slice(0,5);
+// ex: 選ばない字（「習ってない」で入れかえるとき、いま出ている字を除く）
+function nextWriteSet(n=5,ex=[]){
+  const L=openKL().filter(k=>!ex.includes(k));
+  const d=dueList().filter(k=>!ex.includes(k)).slice(0,2);
+  const fresh=L.filter(k=>!kid().srs[k]&&!d.includes(k));
+  const rest=shuffle(L.filter(k=>!d.includes(k)));
+  return [...new Set([...d,...fresh.slice(0,n-d.length),...rest])].slice(0,n);
 }
 
 /* ---------- writing ---------- */
@@ -257,8 +268,9 @@ function wordHTML(k,trace){
 function write(opt){
   const list=opt.list,trace=!!opt.trace;let idx=0,results=[];
   const mode=trace?'trace':opt.title==='ふくしゅう'?'review':'write';
+  const nyOK=mode!=='trace'&&!opt.title||mode==='review'; // 「習ってない」はかきとりとふくしゅうだけ
   const step=()=>{
-    if(idx>=list.length){return writeDone(list,results,opt)}
+    if(idx>=list.length){if(!results.length){go('home');return}return writeDone(list,results,opt)}
     const k=list[idx],EX=expected(k),n=EX.length;
     let cur=0,miss=Array(n).fill(0),total=0,helped=false,busy=false,pts=null,pid=null;
     V.innerHTML=`<div class="wr"><div class="prompt">
@@ -266,7 +278,7 @@ function write(opt){
       <div class="word kj">${wordHTML(k,trace)}</div>
       <div style="color:var(--sub)">読み：${esc(K[k].w[1])}　／　<b>${n}画</b></div>
       <div class="msg" id="msg">${trace?'うすい字をなぞってね':'□に入る漢字を書こう'}</div>
-      <div class="row"><button class="btn y" id="hint">1画ヒント</button><button class="btn s" id="anim">書き順を見る</button><button class="btn s" id="redo">さいしょから</button><button class="btn s" id="skip">わからない</button></div>
+      <div class="row"><button class="btn y" id="hint">1画ヒント</button><button class="btn s" id="anim">書き順を見る</button><button class="btn s" id="redo">さいしょから</button><button class="btn s" id="skip">わからない</button>${nyOK?'<button class="btn s" id="notyet">習ってない</button>':''}</div>
       <p id="cnt" style="color:var(--sub);font-weight:700"></p></div>
       <div class="padbox"><svg id="pad" viewBox="0 0 109 109">
         <line class="g" x1="54.5" y1="0" x2="54.5" y2="109"/><line class="g" x1="0" y1="54.5" x2="109" y2="54.5"/>
@@ -295,6 +307,9 @@ function write(opt){
       for(let i=0;i<n;i++)await animStroke(g,K[k].p[i],Math.min(700,250+EX[i].L*6));await new Promise(r=>setTimeout(r,700));g.remove();busy=false;setMsg(`つづきの${cur+1}画目から書いてね`,'')};
     $('#redo').onclick=()=>{if(busy)return;dn.innerHTML='';hn.innerHTML='';cur=0;miss.fill(0);cnt();setMsg('さいしょから書こう','')};
     $('#skip').onclick=()=>{if(busy)return;results.push([k,false]);srs(k,false);mark(false,k,mode);idx++;showAnswer(k,step)};
+    if(nyOK)$('#notyet').onclick=()=>{if(busy)return;setNotyet([k],true);toast(`「${k}」は もう出さないよ（習ったら いちらんで もどしてね）`);
+      const nx=mode==='write'?nextWriteSet(1,list)[0]:null; // かきとりは別の字に入れかえる
+      if(nx)list[idx]=nx;else list.splice(idx,1);step()};
     const finish=()=>{busy=true;const good=!helped&&total<=2;
       $('#bigok').textContent=good?'◯':'△';$('#bigok').classList.add('on');
       good?sFan():tone([440,520]);
@@ -345,7 +360,7 @@ function qJuku(k){
   const [w,r,kr]=K[k].w;
   const same=KL.filter(x=>x!==k&&(K[x].w[2]===kr||K[x].on.includes(kr)));
   const rad=KL.filter(x=>x!==k&&K[x].rad&&K[x].rad===K[k].rad);
-  const ds=[...new Set([...shuffle(same),...shuffle(rad),...shuffle(KL)])].filter(x=>x!==k&&!w.includes(x)).slice(0,3);
+  const ds=[...new Set([...shuffle(same.filter(open)),...shuffle(rad.filter(open)),...shuffle(openKL()),...shuffle(KL)])].filter(x=>x!==k&&!w.includes(x)).slice(0,3);
   const ch=shuffle([k,...ds]);
   return {k,html:`<div class="ask">□に入る漢字は？</div><div class="big kj">${wordHTML(k)}</div><div class="ask">${esc(r)}</div>`,ch:ch.map(kjBtn),ans:ch.indexOf(k),exp:`${w}（${r}）`};
 }
@@ -366,8 +381,8 @@ function qBushu(k){
   const P=K[k].parts,lab=el=>RADN[el]?RADN[el]:(el&&!/^CDP/.test(el)?el:'');
   if(Math.random()<.55){
     const els=P.map(p=>p[0]).filter(Boolean);
-    const sh=COMBO.filter(x=>x!==k&&K[x].parts.some(p=>els.includes(p[0])));
-    const ds=[...new Set([...shuffle(sh),...shuffle(COMBO)])].filter(x=>x!==k).slice(0,3);
+    const sh=COMBO.filter(x=>x!==k&&open(x)&&K[x].parts.some(p=>els.includes(p[0])));
+    const ds=[...new Set([...shuffle(sh),...shuffle(COMBO.filter(open)),...shuffle(COMBO)])].filter(x=>x!==k).slice(0,3);
     const ch=shuffle([k,...ds]);
     return {k,html:`<div class="ask">組み合わせると どの漢字になる？</div><div class="parts">${partSVG(k,P[0][2],lab(P[0][0]))}<span class="op">＋</span>${partSVG(k,P[1][2],lab(P[1][0]))}</div>`,ch:ch.map(kjBtn),ans:ch.indexOf(k),exp:`${k}（${K[k].w[0]}）`};
   }
@@ -378,21 +393,31 @@ function qBushu(k){
   return {k,html:`<div class="ask">「<span class="kj" style="font-size:30px">${k}</span>」を作るには、どのパーツが足りない？</div><div class="parts">${partSVG(k,P[show][2],lab(P[show][0]))}<span class="op">＋</span><span class="part"><svg viewBox="0 0 109 109"><text x="54.5" y="72" font-size="50" text-anchor="middle" fill="#ff5d73" font-weight="900">？</text></svg>&nbsp;</span></div>`,
     ch:all.map(o=>`<svg viewBox="0 0 109 109"><g stroke="currentColor" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">${o[1][2].map(i=>`<path d="${K[o[0]].p[i]}"/>`).join('')}</g></svg>`),ans:all.findIndex(o=>o[0]===k),exp:`${k}（${K[k].w[0]}）`};
 }
-function makeQs(type){
-  const learnedFirst=n=>{const L=KL.filter(k=>kid().srs[k]);return [...shuffle(L).slice(0,Math.ceil(n/2)),...shuffle(KL)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n)};
-  if(type==='yomi')return learnedFirst(10).map((k,i)=>i%2?qJuku(k):qYomi(k));
-  if(type==='okuri')return pick(OKURI,10).map(qOkuri);
-  if(type==='douon')return pick(DOUON,10).map(qDouon);
-  if(type==='bushu')return shuffle(COMBO).slice(0,10).map(qBushu);
+// n問つくる。used: もう出した問題のキー（「習ってない」で入れかえるときに同じ問題を出さない）
+// 問題の ny は「習ってない」を押したときに出さないようにする字、key は問題を見分けるためのもの
+const dkj=item=>[...item[1]].filter(c=>K[c]);
+function makeQs(type,n=10,used=[]){
+  const fresh=k=>open(k)&&!used.includes(k);
+  const learnedFirst=n=>{const A=KL.filter(fresh),L=A.filter(k=>kid().srs[k]);return [...shuffle(L).slice(0,Math.ceil(n/2)),...shuffle(A)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n)};
+  const tag=(q,key,ny)=>({...q,key,ny});
+  if(type==='yomi')return learnedFirst(n).map((k,i)=>tag(i%2?qJuku(k):qYomi(k),k,[k]));
+  if(type==='okuri')return pick(OKURI.filter(o=>fresh(o[0][0])),n).map(o=>tag(qOkuri(o),o[0][0],[o[0][0]]));
+  if(type==='douon')return pick(DOUON.filter(d=>dkj(d).every(open)&&!used.includes(d[0])),n).map(d=>tag(qDouon(d),d[0],dkj(d)));
+  if(type==='bushu')return shuffle(COMBO.filter(fresh)).slice(0,n).map(k=>tag(qBushu(k),k,[k]));
 }
 const QT={yomi:'読み・熟語',okuri:'送りがな',douon:'使い分け',bushu:'部首パズル'};
 function quiz(opt){
   const qs=makeQs(opt.type);let i=0,score=0,wrong=[];
+  if(!qs.length){toast('出せる問題がないよ。漢字いちらんで「習ったよ」にもどしてね');go('home');return}
   const show=()=>{
-    if(i>=qs.length)return quizDone();
+    if(i>=qs.length)return i?quizDone():go('home');
     const q=qs[i];let done=false;
     V.innerHTML=`<div class="qbox"><div class="qhead"><b>${QT[opt.type]}</b><span class="prog">${i+1} / ${qs.length}　正解 ${score}</span></div><div class="bar"><i style="width:${i/qs.length*100}%"></i></div>
-     <div class="q">${q.html}<div class="ch">${q.ch.map((c,j)=>`<button data-j="${j}">${c}</button>`).join('')}</div><div class="exp" id="exp"></div><div id="nxw"></div></div></div>`;
+     <div class="q">${q.html}<div class="ch">${q.ch.map((c,j)=>`<button data-j="${j}">${c}</button>`).join('')}</div><div class="exp" id="exp"></div><div id="nxw">${q.ny.length?'<button class="btn s" id="notyet" style="margin-top:14px">習ってない</button>':''}</div></div></div>`;
+    if(q.ny.length)$('#notyet').onclick=()=>{if(done)return;done=true;setNotyet(q.ny,true);
+      toast(`${q.ny.map(c=>`「${c}」`).join('')}は もう出さないよ（習ったら いちらんで もどしてね）`);
+      const nx=makeQs(opt.type,1,qs.map(x=>x.key))[0]; // 別の問題に入れかえる
+      if(nx)qs[i]=nx;else qs.splice(i,1);show()};
     V.querySelector('.ch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||done)return;done=true;const j=+b.dataset.j,ok=j===q.ans;
       V.querySelectorAll('.ch button')[q.ans].classList.add('yes');
       if(ok){score++;sOk();$('#exp').innerHTML=`<span style="color:var(--ok);font-size:24px">◯ 正解！</span>　${esc(q.exp)}`}
@@ -413,13 +438,15 @@ function quiz(opt){
 /* ---------- list & detail ---------- */
 function kanjiList(){
   const k=kid();
-  V.innerHTML=`<h2>5年生の漢字 193字</h2><div class="legend"><span><i></i>まだ</span><span><i style="background:color-mix(in srgb,var(--sun) 45%,var(--card))"></i>れんしゅう中</span><span><i style="background:var(--ok);border-color:var(--ok)"></i>書けた</span></div>
-  <div class="klist">${KL.map(c=>`<button class="kj ${k.passed[c]?'l2':k.srs[c]?'l1':''}" data-k="${c}">${c}</button>`).join('')}</div>`;
+  const ny=notyet();
+  V.innerHTML=`<h2>5年生の漢字 193字</h2><div class="legend"><span><i></i>まだ</span><span><i style="background:color-mix(in srgb,var(--sun) 45%,var(--card))"></i>れんしゅう中</span><span><i style="background:var(--ok);border-color:var(--ok)"></i>書けた</span><span><i class="nyi"></i>習ってない</span></div>
+  <div class="klist">${KL.map(c=>`<button class="kj ${ny[c]?'ny':k.passed[c]?'l2':k.srs[c]?'l1':''}" data-k="${c}">${c}</button>`).join('')}</div>`;
   V.querySelector('.klist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go('detail',b.dataset.k)});
 }
 function detail(k){
-  const D=K[k],s=kid().srs[k];
+  const D=K[k],s=kid().srs[k],ny=!!notyet()[k];
   V.innerHTML=`<button class="btn s" id="bk">← いちらん</button>
+  ${ny?`<div class="nybox"><p>この字は「習ってない」にしているので、かきとりやクイズに出ないよ。</p><button class="btn" id="learned">習ったよ</button></div>`:''}
   <div class="det" style="margin-top:16px"><div class="padbox" style="width:min(380px,88vw)"><svg id="pad" viewBox="0 0 109 109"><line class="g" x1="54.5" y1="0" x2="54.5" y2="109"/><line class="g" x1="0" y1="54.5" x2="109" y2="54.5"/><g stroke="#e6e6ea" stroke-width="5">${D.p.map(d=>`<path d="${d}"/>`).join('')}</g><g id="an" stroke="#1d2238" stroke-width="5"></g></svg></div>
   <div><h2 class="kj" style="font-size:44px">${k}</h2><dl>
   <dt>画数</dt><dd>${D.p.length}画</dd>
@@ -431,6 +458,7 @@ function detail(k){
   <div class="row" style="margin-top:18px"><button class="btn y" id="pl">書き順を見る</button><button class="btn s" id="tr">なぞって練習</button><button class="btn" id="ts">テストする</button></div>
   <p style="color:var(--sub);font-size:14px">※ 訓読みには中学校で習う読みもふくまれます</p></div></div>`;
   $('#bk').onclick=()=>go('list');
+  if(ny)$('#learned').onclick=()=>{setNotyet([k],false);toast(`「${k}」を また出すね`);detail(k)};
   $('#pl').onclick=()=>playOrder($('#an'),k);
   $('#tr').onclick=()=>go('write',{list:[k],trace:true,title:'なぞり練習'});
   $('#ts').onclick=()=>go('write',{list:[k],title:'テスト'});
